@@ -177,6 +177,7 @@ qt_add_executable(fm
     src/app/SplashController.h
     src/platform/PlatformIntegration.cpp
     src/platform/PlatformIntegration.h
+    src/platform/LinuxFileManager1Protocol.h
     src/platform/openwith/LinuxOpenWithBackend.cpp
     src/platform/openwith/LinuxOpenWithBackend.h
     src/models/DirectoryModel.cpp
@@ -1318,6 +1319,12 @@ if(UNIX AND NOT APPLE)
         src/core/LinuxDirectoryChangeWatcher.h
         src/core/LinuxTransferPolicy.cpp
         src/core/LinuxTransferPolicy.h
+        src/platform/LinuxFileManager1.cpp
+        src/platform/LinuxFileManager1.h
+        src/platform/LinuxServiceMenuBackend.cpp
+        src/platform/LinuxServiceMenuBackend.h
+        src/platform/LinuxSleepInhibitor.cpp
+        src/platform/LinuxSleepInhibitor.h
         src/platform/LinuxTaskbarProgress.cpp
         src/platform/LinuxTaskbarProgress.h
         src/platform/LinuxTaskbarProgressProtocol.h
@@ -2202,6 +2209,23 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_include_directories(linux_taskbar_progress_test PRIVATE src/platform)
     target_link_libraries(linux_taskbar_progress_test PRIVATE Qt6::Core)
     add_test(NAME linux_taskbar_progress_test COMMAND linux_taskbar_progress_test)
+
+    add_executable(linux_file_manager1_test
+        tests/core/LinuxFileManager1Test.cpp
+        src/platform/LinuxFileManager1Protocol.h
+    )
+    target_include_directories(linux_file_manager1_test PRIVATE src/platform)
+    target_link_libraries(linux_file_manager1_test PRIVATE Qt6::Core)
+    add_test(NAME linux_file_manager1_test COMMAND linux_file_manager1_test)
+
+    add_executable(linux_service_menu_test
+        tests/core/LinuxServiceMenuTest.cpp
+        src/platform/LinuxServiceMenuBackend.cpp
+        src/platform/LinuxServiceMenuBackend.h
+    )
+    target_include_directories(linux_service_menu_test PRIVATE src/platform)
+    target_link_libraries(linux_service_menu_test PRIVATE Qt6::Core)
+    add_test(NAME linux_service_menu_test COMMAND linux_service_menu_test)
 
     add_executable(inotify_directory_change_watcher_test
         tests/watchers/InotifyDirectoryChangeWatcherTest.cpp

@@ -77,6 +77,21 @@ void FilePanelController::showPropertiesForPath(const QString &path)
     emit revealProperties({path});
 }
 
+void FilePanelController::showPropertiesForPaths(const QStringList &paths)
+{
+    QStringList validPaths;
+    validPaths.reserve(paths.size());
+    for (const QString &path : paths) {
+        const QString trimmed = path.trimmed();
+        if (!trimmed.isEmpty() && !validPaths.contains(trimmed)) {
+            validPaths.append(trimmed);
+        }
+    }
+    if (!validPaths.isEmpty()) {
+        emit revealProperties(validPaths);
+    }
+}
+
 void FilePanelController::showAccessOwnershipAsAdministrator(int row)
 {
     if (isVirtualRoot()) {

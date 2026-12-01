@@ -105,6 +105,7 @@ int main(int argc, char **argv)
     )") || !write("Fixture.qml", R"(
         import QtQuick
         import QtQuick.Controls
+        import QtQml
         import MenuTestVisuals 1.0
         import "qml/components/framework"
         Window {
@@ -136,6 +137,26 @@ int main(int argc, char **argv)
             FmMenu {
                 id: baseMenu; objectName: "baseMenu"
                 FmMenuItem { text: "Main menu" }
+                FmMenu {
+                    id: dynamicSubMenu
+                    objectName: "dynamicSubMenu"
+                    title: "Actions"
+                    property var actionsModel: ["One"]
+                    menuItemVisible: actionsModel.length > 0
+                    Instantiator {
+                        model: dynamicSubMenu.actionsModel
+                        delegate: FmMenuItem { text: modelData }
+                        onObjectAdded: (index, object) => dynamicSubMenu.insertItem(index, object)
+                        onObjectRemoved: (index, object) => {
+                            for (let i = 0; i < dynamicSubMenu.count; ++i) {
+                                if (dynamicSubMenu.itemAt(i) === object) {
+                                    dynamicSubMenu.takeItem(i)
+                                    break
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Component.onCompleted: { dialog.open(); menu.open(); combo.open() }
         }
@@ -150,7 +171,9 @@ int main(int argc, char **argv)
     PropertyMap theme;
     theme.insert("isDark", true);
     QQmlApplicationEngine engine;
-    QObject::connect(&engine, &QQmlEngine::warnings, [](const QList<QQmlError> &errors) {
+    int qmlWarningCount = 0;
+    QObject::connect(&engine, &QQmlEngine::warnings, [&qmlWarningCount](const QList<QQmlError> &errors) {
+        qmlWarningCount += errors.size();
         for (const auto &error : errors)
             std::fprintf(stderr, "%s\n", qPrintable(error.toString()));
     });
@@ -204,6 +227,27 @@ int main(int argc, char **argv)
     auto *baseSource = window->property("menuBackdropSource").value<QQuickItem *>();
     if (!baseMenu || background(baseMenu)->property("backdropSource").value<QQuickItem *>() != baseSource)
         return fail("Main menus must use the window backdrop by default");
+    auto *dynamicSubMenu = window->findChild<QObject *>("dynamicSubMenu");
+    if (!dynamicSubMenu)
+        return fail("Missing dynamicSubMenu");
+    QQuickItem *triggerItem = nullptr;
+    QMetaObject::invokeMethod(baseMenu, "itemAt", Q_RETURN_ARG(QQuickItem *, triggerItem), Q_ARG(int, 1));
+    if (!triggerItem || !triggerItem->isVisible() || triggerItem->height() <= 0
+        || dynamicSubMenu->property("count").toInt() != 1)
+        return fail("Dynamic submenu should be visible initially with 1 action");
+
+    dynamicSubMenu->setProperty("actionsModel", QStringList());
+    QTest::qWait(30);
+    if (triggerItem->isVisible() || triggerItem->height() != 0 || dynamicSubMenu->property("count").toInt() != 0)
+        return fail("Empty dynamic submenu must hide its row without destroying the menu");
+
+    dynamicSubMenu->setProperty("actionsModel", QStringList({QStringLiteral("One"), QStringLiteral("Two")}));
+    QTest::qWait(30);
+    if (!triggerItem->isVisible() || triggerItem->height() <= 0 || dynamicSubMenu->property("count").toInt() != 2)
+        return fail("Repopulated dynamic submenu must reappear with 2 actions");
+
+    if (qmlWarningCount > 0)
+        return fail("Unexpected QML warnings during menu surface/submenu test");
     std::puts("Menu surface integration passed");
     return 0;
 }

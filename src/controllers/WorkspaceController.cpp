@@ -911,3 +911,79 @@ QString WorkspaceController::qtVersion() const
 {
     return QString::fromLatin1(qVersion());
 }
+
+FilePanelController *WorkspaceController::activePanelController()
+{
+    return m_activePanel == 1 ? &m_rightPanel : &m_leftPanel;
+}
+
+bool WorkspaceController::openExternalFolder(const QString &path)
+{
+    const QString trimmed = path.trimmed();
+    if (trimmed.isEmpty()) {
+        return false;
+    }
+    return activePanelController()->openPath(trimmed);
+}
+
+bool WorkspaceController::revealExternalItem(const QString &path)
+{
+    const QString trimmed = path.trimmed();
+    if (trimmed.isEmpty()) {
+        return false;
+    }
+
+    FilePanelController *panel = activePanelController();
+    if (trimmed == QLatin1String("/") || QFileInfo(trimmed).absolutePath().isEmpty()) {
+        return panel->openPath(trimmed);
+    }
+    return panel->openInPanelTarget(trimmed, false);
+}
+
+bool WorkspaceController::showExternalItemProperties(const QStringList &paths)
+{
+    QStringList validPaths;
+    validPaths.reserve(paths.size());
+    for (const QString &path : paths) {
+        const QString trimmed = path.trimmed();
+        if (!trimmed.isEmpty() && !validPaths.contains(trimmed)) {
+            validPaths.append(trimmed);
+        }
+    }
+    if (validPaths.isEmpty()) {
+        return false;
+    }
+    activePanelController()->showPropertiesForPaths(validPaths);
+    return true;
+}
+
+bool WorkspaceController::openExternalTargets(const QStringList &paths)
+{
+    for (const QString &path : paths) {
+        const QString trimmed = path.trimmed();
+        if (trimmed.isEmpty()) {
+            continue;
+        }
+        const QFileInfo info(trimmed);
+        if (info.isDir()) {
+            return openExternalFolder(trimmed);
+        }
+        return revealExternalItem(trimmed);
+    }
+    return false;
+}
+
+void WorkspaceController::setPendingStartupPaths(const QStringList &paths)
+{
+    m_pendingStartupPaths = paths;
+}
+
+void WorkspaceController::applyPendingStartupPaths()
+{
+    if (m_pendingStartupPaths.isEmpty()) {
+        return;
+    }
+    const QStringList paths = std::move(m_pendingStartupPaths);
+    m_pendingStartupPaths.clear();
+    openExternalTargets(paths);
+}

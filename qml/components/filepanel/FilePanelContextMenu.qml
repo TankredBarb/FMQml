@@ -25,6 +25,8 @@ Item {
     property var contextOpenWithPaths: []
     property var contextOpenWithCandidates: []
     property var customActions: []
+    property var serviceMenuActions: []
+    property var contextServiceMenuPaths: []
     property bool folderPeekEnabled: false
 
     signal renameRequested()
@@ -62,6 +64,12 @@ Item {
                 ? root.controller.openWithCandidatesForPath(root.contextPathValue)
                 : []
         root.customActions = root.availableCustomActions()
+        serviceActionsMenu.close()
+        root.contextServiceMenuPaths = root.contextPathValue.length > 0 ? root.contextOpenWithPaths : []
+        root.serviceMenuActions = root.controller && root.controller.serviceMenuActionsForPaths
+                && root.contextServiceMenuPaths.length > 0
+                ? root.controller.serviceMenuActionsForPaths(root.contextServiceMenuPaths)
+                : []
         contextMenu.popup()
     }
 
@@ -535,6 +543,45 @@ Item {
             visible: menuPolicy.canOpenContextTerminal()
             enabled: visible
             onTriggered: root.controller.openPathInTerminal(root.contextPathValue)
+        }
+        FmMenuSeparator {
+            id: serviceActionsSeparator
+            visible: root.serviceMenuActions.length > 0
+        }
+        FmMenu {
+            id: serviceActionsMenu
+            title: "Actions"
+            menuItemVisible: root.serviceMenuActions.length > 0
+            itemIconColor: Theme.categoryAction
+            icon.source: "../assets/icons-classic/settings.svg"
+
+            Instantiator {
+                model: root.serviceMenuActions
+                delegate: FmMenuItem {
+                    text: modelData.text || ""
+                    icon.source: modelData.iconName && modelData.iconName.length > 0
+                                 ? (modelData.iconName.startsWith("/")
+                                    ? "file://" + modelData.iconName
+                                    : "image://icon/theme/" + encodeURIComponent(modelData.iconName))
+                                 : "../assets/icons-classic/info.svg"
+                    recolorEnabled: !(modelData.iconName && modelData.iconName.length > 0)
+                    iconColor: Theme.actionIconColor("info")
+                    onTriggered: {
+                        if (root.controller && root.controller.triggerServiceMenuAction) {
+                            root.controller.triggerServiceMenuAction(root.contextServiceMenuPaths, modelData.id)
+                        }
+                    }
+                }
+                onObjectAdded: (index, object) => serviceActionsMenu.insertItem(index, object)
+                onObjectRemoved: (index, object) => {
+                    for (let i = 0; i < serviceActionsMenu.count; ++i) {
+                        if (serviceActionsMenu.itemAt(i) === object) {
+                            serviceActionsMenu.takeItem(i)
+                            break
+                        }
+                    }
+                }
+            }
         }
         FmMenuSeparator {
             visible: root.customActions.length > 0

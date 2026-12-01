@@ -201,6 +201,8 @@ public:
                                                       bool clearXModifiers);
     Q_INVOKABLE void revealInFileManager(int row);
     Q_INVOKABLE void revealPathInFileManager(const QString &path);
+    Q_INVOKABLE QVariantList serviceMenuActionsForPaths(const QStringList &paths) const;
+    Q_INVOKABLE void triggerServiceMenuAction(const QStringList &paths, const QString &actionId);
     Q_INVOKABLE void openInTerminal();
     Q_INVOKABLE void openPathInTerminal(const QString &path);
     Q_INVOKABLE bool canSetWallpaperPath(const QString &path) const;
@@ -233,6 +235,7 @@ public:
     Q_INVOKABLE bool createFileAsAdministrator(const QString &name);
     Q_INVOKABLE void showProperties(int row);
     Q_INVOKABLE void showPropertiesForPath(const QString &path);
+    Q_INVOKABLE void showPropertiesForPaths(const QStringList &paths);
     Q_INVOKABLE void showAccessOwnershipAsAdministrator(int row);
 
     // Async media metadata fetch for Details View columns

@@ -81,6 +81,9 @@ QtObject {
     function restore() {
         if (!coordinator.appSettings) {
             coordinator.appRoot.workspaceStateRestored = true
+            if (coordinator.workspaceController && coordinator.workspaceController.applyPendingStartupPaths) {
+                coordinator.workspaceController.applyPendingStartupPaths()
+            }
             return
         }
         restoreFrom(coordinator.appSettings.workspaceState())
@@ -102,6 +105,9 @@ QtObject {
         if (!state) {
             app.workspaceStateRestored = true
             app.startupShellFirstRestoreActive = false
+            if (workspace && workspace.applyPendingStartupPaths) {
+                workspace.applyPendingStartupPaths()
+            }
             return
         }
 
@@ -213,6 +219,9 @@ QtObject {
                     app.workspaceStateRestoreActive = false
                     app.workspaceStateSavePaused = false
                     app.workspaceStateRestored = true
+                    if (workspace && workspace.applyPendingStartupPaths) {
+                        workspace.applyPendingStartupPaths()
+                    }
                 })
             })
         })

@@ -6,6 +6,8 @@
 #include "WindowsTaskbarProgress.h"
 #endif
 #if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+#include "LinuxFileManager1.h"
+#include "LinuxSleepInhibitor.h"
 #include "LinuxTaskbarProgress.h"
 #endif
 
@@ -26,5 +28,7 @@ private:
 #endif
 #if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
     LinuxTaskbarProgress m_taskbarProgress;
+    LinuxSleepInhibitor m_sleepInhibitor;
+    LinuxFileManager1 m_fileManager1;
 #endif
 };

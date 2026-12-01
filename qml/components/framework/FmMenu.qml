@@ -17,9 +17,12 @@ Menu {
     property alias backdropSource: menuBackground.backdropSource
 
     property color itemIconColor: Theme.textSecondary
+    property bool menuItemVisible: true
 
     delegate: FmMenuItem {
         iconColor: subMenu ? subMenu.itemIconColor : Theme.textSecondary
+        visible: subMenu ? subMenu.menuItemVisible : true
+        enabled: visible && (subMenu ? subMenu.enabled : true)
     }
 
     enter: Transition {

@@ -22,6 +22,10 @@
 #ifdef FM_ENABLE_SFTP_REGRESSION
 #include "core/FileProviderPluginRegistry.h"
 #endif
+#include "platform/LinuxFileManager1Protocol.h"
+#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+#include "platform/LinuxFileManager1.h"
+#endif
 #include "platform/PlatformIntegration.h"
 #include "tools/NavigationBenchmark.h"
 #include "tools/LocalTransferRegression.h"
@@ -85,9 +89,16 @@ int main(int argc, char *argv[])
     }
     const bool navigationGuiBenchmark = app.arguments().contains(
         QStringLiteral("--navigation-gui-benchmark"));
+    const QStringList cliPaths = LinuxFileManager1Protocol::extractCliTargetPaths(
+        app.arguments(), QDir::currentPath());
 
     auto singleInstanceLock = std::make_unique<QLockFile>(singleInstanceLockFilePath());
     if (allowOnlyOneInstanceSetting() && !singleInstanceLock->tryLock(100)) {
+#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+        if (!navigationGuiBenchmark && LinuxFileManager1::forwardToRunningInstance(cliPaths)) {
+            return 0;
+        }
+#endif
         ThemeController theme;
         SplashController splash(&theme);
         splash.showSecondaryInstanceMessage();
@@ -103,6 +114,9 @@ int main(int argc, char *argv[])
         ArchiveFileProvider::clearCache();
     });
     AppServices services;
+    if (!navigationGuiBenchmark && !cliPaths.isEmpty()) {
+        services.workspace()->setPendingStartupPaths(cliPaths);
+    }
     auto syncSingleInstanceLock = [&services, &singleInstanceLock]() {
         if (services.settings()->allowOnlyOneInstance()) {
             if (!singleInstanceLock->isLocked()) {

@@ -117,6 +117,12 @@ public:
     Q_INVOKABLE void requestEjectVolume(const QString &rootPath);
     Q_INVOKABLE void requestMountVolume(const QString &stableDeviceId);
     Q_INVOKABLE bool pathBelongsToVolumeRoot(const QString &path, const QString &rootPath) const;
+    Q_INVOKABLE bool openExternalFolder(const QString &path);
+    Q_INVOKABLE bool revealExternalItem(const QString &path);
+    Q_INVOKABLE bool showExternalItemProperties(const QStringList &paths);
+    Q_INVOKABLE bool openExternalTargets(const QStringList &paths);
+    void setPendingStartupPaths(const QStringList &paths);
+    Q_INVOKABLE void applyPendingStartupPaths();
 
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
@@ -139,6 +145,7 @@ signals:
 
 private:
     FilePanelController *panelBySide(int side);
+    FilePanelController *activePanelController();
     FilePanelController *panelForPath(const QString &path);
     void handleVolumeRemoved(const QString &rootPath, const QString &displayName);
     void handleProviderPlaceRemoved(const QString &rootPath, const QString &displayName, const QString &section);
@@ -178,4 +185,5 @@ private:
     bool m_rightBulkTransferWatchSuppressed = false;
     bool m_dragCursorOverridden = false;
     int m_dragCursorShape = -1;
+    QStringList m_pendingStartupPaths;
 };

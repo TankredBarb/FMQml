@@ -63,6 +63,9 @@
 #include "../core/VolumeMonitor.h"
 #include "FavoritesController.h"
 #include "../platform/openwith/LinuxOpenWithBackend.h"
+#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+#include "../platform/LinuxServiceMenuBackend.h"
+#endif
 
 #include "FilePanelControllerInternal.h"
 
@@ -387,4 +390,44 @@ void FilePanelController::setPathAsWallpaper(const QString &path)
 void FilePanelController::setPathAsWallpaperStatus(const QString &message)
 {
     setStatusMessage(message);
+}
+
+QVariantList FilePanelController::serviceMenuActionsForPaths(const QStringList &paths) const
+{
+#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+    if (isVirtualRoot() || paths.isEmpty()) {
+        return {};
+    }
+    const QList<ServiceMenuAction> actions = LinuxServiceMenuBackend::actionsForPaths(paths);
+    QVariantList result;
+    result.reserve(actions.size());
+    for (const ServiceMenuAction &action : actions) {
+        QVariantMap item;
+        item.insert(QStringLiteral("id"), action.id);
+        item.insert(QStringLiteral("text"), action.text);
+        item.insert(QStringLiteral("iconName"), action.iconName);
+        item.insert(QStringLiteral("submenu"), action.submenu);
+        result.append(item);
+    }
+    return result;
+#else
+    Q_UNUSED(paths)
+    return {};
+#endif
+}
+
+void FilePanelController::triggerServiceMenuAction(const QStringList &paths, const QString &actionId)
+{
+#if defined(Q_OS_UNIX) && !defined(Q_OS_DARWIN)
+    if (isVirtualRoot() || paths.isEmpty() || actionId.trimmed().isEmpty()) {
+        return;
+    }
+    const ServiceMenuLaunchResult result = LinuxServiceMenuBackend::triggerAction(paths, actionId);
+    if (!result.ok && !result.errorMessage.isEmpty()) {
+        setStatusMessage(result.errorMessage);
+    }
+#else
+    Q_UNUSED(paths)
+    Q_UNUSED(actionId)
+#endif
 }
