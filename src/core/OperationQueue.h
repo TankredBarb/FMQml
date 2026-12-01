@@ -92,11 +92,14 @@ public:
 
     bool busy() const;
     double progress() const;
+    int completedItems() const;
+    int totalItems() const;
     QString currentLabel() const;
     QString error() const;
     QVariantMap lastError() const;
     QString statusMessage() const;
     QString speedText() const;
+    double speedBytesPerSecond() const;
     QString remainingTimeText() const;
     QString elapsedTimeText() const;
     bool remoteQuotaNoticeVisible() const;
@@ -164,8 +167,6 @@ private:
     void runNext();
     void finishCurrent();
     void setBusy(bool busy);
-    int completedItems() const;
-    int totalItems() const;
 
     void setCurrentLabel(const QString &label);
     void setError(const QString &error);
@@ -283,6 +284,7 @@ private:
     qint64 m_lastBytes = 0;
     qint64 m_lastTime = 0;
     double m_currentSpeed = 0.0;
+    double m_speedBytesPerSecond = 0.0;
     mutable QHash<QString, std::shared_ptr<FileProvider>> m_providerCache;
     mutable QMutex m_providerMutex;
     FileProvider* getProviderForPath(const QString &path) const;

@@ -1320,6 +1320,7 @@ if(UNIX AND NOT APPLE)
         src/core/LinuxTransferPolicy.h
         src/platform/LinuxTaskbarProgress.cpp
         src/platform/LinuxTaskbarProgress.h
+        src/platform/LinuxTaskbarProgressProtocol.h
     )
     target_link_libraries(fm PRIVATE Qt6::DBus)
 
@@ -2193,6 +2194,14 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_include_directories(linux_transfer_policy_test PRIVATE src/core)
     target_link_libraries(linux_transfer_policy_test PRIVATE Qt6::Core)
     add_test(NAME linux_transfer_policy_test COMMAND linux_transfer_policy_test)
+
+    add_executable(linux_taskbar_progress_test
+        tests/core/LinuxTaskbarProgressTest.cpp
+        src/platform/LinuxTaskbarProgressProtocol.h
+    )
+    target_include_directories(linux_taskbar_progress_test PRIVATE src/platform)
+    target_link_libraries(linux_taskbar_progress_test PRIVATE Qt6::Core)
+    add_test(NAME linux_taskbar_progress_test COMMAND linux_taskbar_progress_test)
 
     add_executable(inotify_directory_change_watcher_test
         tests/watchers/InotifyDirectoryChangeWatcherTest.cpp

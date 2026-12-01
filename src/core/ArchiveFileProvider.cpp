@@ -439,6 +439,25 @@ bool isCompressedTarArchivePath(const QString &archivePath)
         || lower.endsWith(QStringLiteral(".tzst"));
 }
 
+QString sanitizeSevenZipStderr(const QByteArray &raw)
+{
+    static const QRegularExpression purePercentPattern(QStringLiteral("^\\d{1,3}%$"));
+    static const QRegularExpression lineSplitPattern(QStringLiteral("[\\r\\n]+"));
+    QString text = QString::fromLocal8Bit(raw);
+    text.replace(QLatin1Char('\b'), QLatin1Char('\n'));
+    const QStringList segments = text.split(lineSplitPattern, Qt::SkipEmptyParts);
+    QStringList meaningful;
+    meaningful.reserve(segments.size());
+    for (const QString &segment : segments) {
+        const QString trimmed = segment.trimmed();
+        if (trimmed.isEmpty() || purePercentPattern.match(trimmed).hasMatch()) {
+            continue;
+        }
+        meaningful.append(trimmed);
+    }
+    return meaningful.join(QLatin1Char('\n'));
+}
+
 bool extractCompressedTarWithSevenZipPipe(const QString &archivePath,
                                           const QString &destinationPath,
                                           const std::function<bool(uint64_t)> &progressCallback,
@@ -462,8 +481,8 @@ bool extractCompressedTarWithSevenZipPipe(const QString &archivePath,
         QStringLiteral("x"),
         QStringLiteral("-y"),
         QStringLiteral("-bso0"),
-        QStringLiteral("-bsp0"),
-        QStringLiteral("-bse1"),
+        QStringLiteral("-bsp2"),
+        QStringLiteral("-bse2"),
         QStringLiteral("-so"),
     };
     const QString password = passwordOverride.isNull()
@@ -549,6 +568,7 @@ bool extractCompressedTarWithSevenZipPipe(const QString &archivePath,
 
     QByteArray tarOutputBuffer;
     QByteArray unpackErrorBuffer;
+    QString unpackErrorText;
     bool tarHadDangerousLinkWarning = false;
     bool tarHadOtherError = false;
     int lastPercent = -1;
@@ -571,9 +591,37 @@ bool extractCompressedTarWithSevenZipPipe(const QString &archivePath,
         tarProcess.waitForFinished(3000);
     };
 
+    auto latestPercentInBuffer = [&percentPattern](const QByteArray &buffer) -> int {
+        const QString text = QString::fromLocal8Bit(buffer);
+        QRegularExpressionMatchIterator matches = percentPattern.globalMatch(text);
+        int percent = -1;
+        while (matches.hasNext()) {
+            const QRegularExpressionMatch match = matches.next();
+            bool ok = false;
+            const int value = match.captured(1).toInt(&ok);
+            if (ok) {
+                percent = std::clamp(value, 0, 100);
+            }
+        }
+        return percent;
+    };
+
     auto consumeOutput = [&]() -> bool {
         tarOutputBuffer.append(tarProcess.readAll());
-        unpackErrorBuffer.append(unpackProcess.readAllStandardError());
+        const QByteArray unpackChunk = unpackProcess.readAllStandardError();
+        if (!unpackChunk.isEmpty()) {
+            unpackErrorBuffer.append(unpackChunk);
+            const QString chunkMessages = sanitizeSevenZipStderr(unpackChunk);
+            if (!chunkMessages.isEmpty()) {
+                if (!unpackErrorText.isEmpty()) {
+                    unpackErrorText.append(QLatin1Char('\n'));
+                }
+                unpackErrorText.append(chunkMessages);
+                if (unpackErrorText.size() > 4096) {
+                    unpackErrorText = unpackErrorText.right(4096);
+                }
+            }
+        }
         if (tarOutputBuffer.size() > 4096) {
             tarOutputBuffer = tarOutputBuffer.right(4096);
         }
@@ -593,18 +641,15 @@ bool extractCompressedTarWithSevenZipPipe(const QString &archivePath,
                 tarHadOtherError = true;
             }
         }
-        QRegularExpressionMatchIterator matches = percentPattern.globalMatch(text);
-        int percent = -1;
-        while (matches.hasNext()) {
-            const QRegularExpressionMatch match = matches.next();
-            bool ok = false;
-            const int value = match.captured(1).toInt(&ok);
-            if (ok) {
-                percent = std::clamp(value, 0, 100);
-            }
+
+        int percent = latestPercentInBuffer(unpackErrorBuffer);
+        if (percent < 0) {
+            percent = latestPercentInBuffer(tarOutputBuffer);
         }
 
-        if (percent >= 0 && percent != lastPercent && progressTimer.elapsed() >= 120) {
+        if (percent >= 0
+            && percent > lastPercent
+            && ((lastPercent < 0 && percent > 0) || progressTimer.elapsed() >= 120)) {
             lastPercent = percent;
             progressTimer.restart();
             const uint64_t processed = (archiveSize * static_cast<uint64_t>(percent)) / 100U;
@@ -662,6 +707,9 @@ bool extractCompressedTarWithSevenZipPipe(const QString &archivePath,
         && (tarExitCode == 0
             || tarExitCode == 1
             || (tarExitCode == 2 && tarHadDangerousLinkWarning && !tarHadOtherError));
+    const QString sanitizedUnpackOutput = !unpackErrorText.trimmed().isEmpty()
+        ? unpackErrorText.trimmed()
+        : sanitizeSevenZipStderr(unpackErrorBuffer);
     if (archiveExtractTraceEnabled()) {
         qInfo().noquote() << "[ArchiveExtract] 7z tar-pipe finished"
                           << "archive=" << QDir::toNativeSeparators(archivePath)
@@ -672,7 +720,7 @@ bool extractCompressedTarWithSevenZipPipe(const QString &archivePath,
                           << "dangerousLinkWarnings=" << tarHadDangerousLinkWarning
                           << "otherErrors=" << tarHadOtherError
                           << "elapsedMs=" << extractTimer.elapsed()
-                          << "unpackTail=" << QString::fromLocal8Bit(unpackErrorBuffer).trimmed().left(1000)
+                          << "unpackTail=" << sanitizedUnpackOutput.left(1000)
                           << "tarTail=" << QString::fromLocal8Bit(tarOutputBuffer).trimmed().left(1000);
     }
     if (unpackOk && tarOk) {
@@ -680,12 +728,11 @@ bool extractCompressedTarWithSevenZipPipe(const QString &archivePath,
     }
 
     if (error) {
-        const QString unpackOutput = QString::fromLocal8Bit(unpackErrorBuffer).trimmed();
         const QString tarOutput = QString::fromLocal8Bit(tarOutputBuffer).trimmed();
         *error = !tarOutput.isEmpty()
             ? tarOutput.left(1000)
-            : (!unpackOutput.isEmpty()
-                ? unpackOutput.left(1000)
+            : (!sanitizedUnpackOutput.isEmpty()
+                ? sanitizedUnpackOutput.left(1000)
                 : QStringLiteral("7-Zip tar pipe failed with exit codes %1/%2").arg(unpackExitCode).arg(tarExitCode));
     }
     return false;

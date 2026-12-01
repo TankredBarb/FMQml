@@ -521,6 +521,11 @@ QString OperationQueue::speedText() const
     return m_speedText;
 }
 
+double OperationQueue::speedBytesPerSecond() const
+{
+    return m_speedBytesPerSecond;
+}
+
 QString OperationQueue::remainingTimeText() const
 {
     return m_remainingTimeText;
@@ -817,6 +822,7 @@ void OperationQueue::runNext()
     setStatusMessage({});
     setRemoteQuotaNoticeVisible(requestUsesQuotaManagedRemoteProvider(request));
     m_speedText = QStringLiteral("0 B/s");
+    m_speedBytesPerSecond = 0.0;
     m_remainingTimeText = QString();
     m_elapsedTimeText = QStringLiteral("Elapsed 0s");
     emit speedChanged();
@@ -903,6 +909,7 @@ void OperationQueue::finishCurrent()
     }
     setBusy(false);
     m_speedText = QString();
+    m_speedBytesPerSecond = 0.0;
     m_remainingTimeText = QString();
     m_elapsedTimeText = QString();
     emit speedChanged();
@@ -1095,6 +1102,7 @@ void OperationQueue::updateMetrics(qint64 currentBytes, qint64 totalBytes)
         }
 
         const QString speedTxt = formatSize(static_cast<qint64>(m_currentSpeed)) + "/s";
+        const double speedBps = m_currentSpeed;
         const QString elapsedTxt = QStringLiteral("Elapsed %1").arg(formatTime(currentTime / 1000));
         
         const qint64 remainingBytes = (std::max<qint64>)(0, totalBytes - currentBytes);
@@ -1104,8 +1112,9 @@ void OperationQueue::updateMetrics(qint64 currentBytes, qint64 totalBytes)
             remainingTxt = formatTime(remainingSec) + " estimated";
         }
 
-        QMetaObject::invokeMethod(this, [this, speedTxt, remainingTxt, elapsedTxt]() {
+        QMetaObject::invokeMethod(this, [this, speedTxt, speedBps, remainingTxt, elapsedTxt]() {
             m_speedText = speedTxt;
+            m_speedBytesPerSecond = speedBps;
             m_remainingTimeText = remainingTxt;
             m_elapsedTimeText = elapsedTxt;
             emit speedChanged();
@@ -1123,6 +1132,7 @@ void OperationQueue::resetTransferMetricsBaseline()
     m_currentSpeed = 0.0;
     QMetaObject::invokeMethod(this, [this]() {
         m_speedText = QStringLiteral("0 B/s");
+        m_speedBytesPerSecond = 0.0;
         m_remainingTimeText.clear();
         emit speedChanged();
     }, Qt::QueuedConnection);
